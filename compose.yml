@@ -1,0 +1,45 @@
+---
+services:
+  arcane:
+    image: ghcr.io/getarcaneapp/manager:v3.6.0
+    restart: unless-stopped
+    user: "0:0"
+    userns_mode: keep-id
+    security_opt:
+      - label=disable
+    cgroup: host
+    ports:
+      - 127.0.0.1:8080:8080/tcp
+    environment:
+      PUID: 1000
+      PGID: 1000
+      ARCANE_APP_URL: http://localhost:8080
+      ARCANE_PORT: 8080
+      ARCANE_ENCRYPTION_KEY_FILE: /run/secrets/arcane_encryption_key
+      ARCANE_ANALYTICS_ENABLED: false
+      ARCANE_UI_CONFIGURATION_DISABLED: true
+      ARCANE_DEFAULT_ADMIN_USERNAME: admin
+      ARCANE_DEFAULT_ADMIN_PASSWORD_FILE: /run/secrets/arcane_admin_password
+      PODMAN_HOST: unix:///run/podman/podman.sock
+    secrets:
+      - arcane_encryption_key
+      - arcane_admin_password
+    volumes:
+      - /run/user/1000/podman/podman.sock:/var/run/docker.sock:ro
+      - arcane_data:/app/data/
+    healthcheck:
+      test: ["CMD", "./arcane", "health", "--timeout", "2s"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+
+secrets:
+  arcane_encryption_key:
+    file: ./.secrets/arcane/encryption_key
+
+  arcane_admin_password:
+    file: ./.secrets/arcane/admin_password
+
+volumes:
+  arcane_data: {}

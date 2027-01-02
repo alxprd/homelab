@@ -1,0 +1,74 @@
+---
+version: "3"
+
+tasks:
+  default:
+    silent: true
+    cmds:
+      - task --list
+
+  start:
+    desc: "Start HomeLab"
+    cmds:
+      - task: arcane:setup
+      - task: compose
+        vars:
+          CMD: up --build --wait --detach
+
+  stop:
+    desc: "Stop HomeLab"
+    cmds:
+      - task: compose
+        vars:
+          CMD: down --volumes
+
+  # INTERNAL:
+
+  arcane:setup:
+    internal: true
+    vars:
+      ARCANE_SECRETS_DIR: ./.secrets/arcane
+    cmds:
+      - task: arcane:create:admin_password
+        vars:
+          ARCANE_SECRETS_DIR: "{{ .ARCANE_SECRETS_DIR }}"
+      - task: arcane:create:encryption_key
+        vars:
+          ARCANE_SECRETS_DIR: "{{ .ARCANE_SECRETS_DIR }}"
+
+  arcane:create:admin_password:
+    internal: true
+    vars:
+      ARCANE_SECRET_FILE_PATH: "{{ .ARCANE_SECRETS_DIR }}/admin_password"
+    cmds:
+      - |
+        set -eu
+        UPPER=$(tr -dc 'A-Z'       < /dev/urandom | head -c 3)
+        LOWER=$(tr -dc 'a-z'       < /dev/urandom | head -c 5)
+        DIGIT=$(tr -dc '0-9'       < /dev/urandom | head -c 2)
+        SYMBOL=$(tr -dc '!@#$%^&*' < /dev/urandom | head -c 2)
+        mkdir -p "{{ .ARCANE_SECRETS_DIR }}"
+        PASSWORD=$(echo "$UPPER$LOWER$DIGIT$SYMBOL" | fold -w1 | shuf | tr -d '\n')
+        echo "$PASSWORD" > "{{ .ARCANE_SECRET_FILE_PATH }}"
+        chmod 600 "{{ .ARCANE_SECRET_FILE_PATH }}"
+        ls -la "{{ .ARCANE_SECRET_FILE_PATH }}"
+    if: '[ ! -f "{{ .ARCANE_SECRET_FILE_PATH }}" ]'
+
+  arcane:create:encryption_key:
+    internal: true
+    vars:
+      ARCANE_SECRET_FILE_PATH: "{{ .ARCANE_SECRETS_DIR }}/encryption_key"
+    cmds:
+      - |
+        set -eu
+        KEY=$(openssl rand -hex 32)
+        mkdir -p "{{ .ARCANE_SECRETS_DIR }}"
+        echo "$KEY" > "{{ .ARCANE_SECRET_FILE_PATH }}"
+        chmod 600 "{{ .ARCANE_SECRET_FILE_PATH }}"
+        ls -la "{{ .ARCANE_SECRET_FILE_PATH }}"
+    if: '[ ! -f "{{ .ARCANE_SECRET_FILE_PATH }}" ]'
+
+  compose:
+    internal: true
+    cmds:
+      - podman compose {{.CMD}}

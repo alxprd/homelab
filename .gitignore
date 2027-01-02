@@ -3,3 +3,5 @@ super-linter-output
 super-linter.log
 # GitHub Actions leftovers:
 github_conf
+# Compose secrets:
+.secrets
